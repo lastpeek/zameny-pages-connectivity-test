@@ -8,6 +8,7 @@ import { pairCountdown, bellRange, type BellRange, type PairStatus } from "../sr
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Entry } from "../src/ui/api-state";
 import {staticPath} from "../src/ui/static-path";
+import {liveScheduleUrl} from "../src/ui/live-source";
 import {scheduleShareText, telegramShareUrl} from "../src/ui/share";
 import {readStaticState, dataAge, confirmedChangeTime} from "../src/ui/static-state";
 import { pilot, collegeDate, supportedGroups } from "../src/config";
@@ -344,6 +345,31 @@ export default function Schedule() {
         if (early?.group === selectedGroup) {
           delete window.__zamenyEarlySchedule;
           raw = await early.promise;
+        }
+        if (controller.signal.aborted) throw new Error("Request cancelled");
+        // Paint the last published copy right away, then replace it with live data.
+        if (raw !== null && alive) {
+          try {
+            setState(readStaticState(raw, Date.now(), selectedGroup!));
+          } catch {}
+        }
+        const live = new AbortController();
+        const liveTimer = setTimeout(() => live.abort(), 5000);
+        try {
+          const response = await fetch(liveScheduleUrl(selectedGroup!), {
+            cache: "no-store",
+            signal: live.signal,
+          });
+          if (response.ok) {
+            const candidate = await response.json();
+            // Never let a malformed live answer displace a valid published copy.
+            readStaticState(candidate, Date.now(), selectedGroup!);
+            raw = candidate;
+          }
+        } catch {
+          // Keep the published copy when the live API is unreachable.
+        } finally {
+          clearTimeout(liveTimer);
         }
         if (controller.signal.aborted) throw new Error("Request cancelled");
         if (raw === null) {
