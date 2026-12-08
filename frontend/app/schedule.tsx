@@ -331,6 +331,7 @@ export default function Schedule() {
     setOffline(!navigator.onLine);
     let inFlight=false;
     let alive = true;
+    let painted = false;
     let activeController: AbortController | null = null;
     async function refresh() {
       if (inFlight) return;
@@ -341,35 +342,44 @@ export default function Schedule() {
       const timeout = setTimeout(() => controller.abort(), 15000);
       try {
         const early = window.__zamenyEarlySchedule;
-        let raw: unknown = null;
+        let earlyRaw: Promise<unknown> = Promise.resolve(null);
         if (early?.group === selectedGroup) {
           delete window.__zamenyEarlySchedule;
-          raw = await early.promise;
+          earlyRaw = early.promise.catch(() => null);
         }
-        if (controller.signal.aborted) throw new Error("Request cancelled");
-        // Paint the last published copy right away, then replace it with live data.
-        if (raw !== null && alive) {
-          try {
-            setState(readStaticState(raw, Date.now(), selectedGroup!));
-          } catch {}
-        }
-        const live = new AbortController();
-        const liveTimer = setTimeout(() => live.abort(), 5000);
-        try {
-          const response = await fetch(liveScheduleUrl(selectedGroup!), {
-            cache: "no-store",
-            signal: live.signal,
-          });
-          if (response.ok) {
+        // Ask the live API right away: it must not wait for the published copy.
+        const liveController = new AbortController();
+        const liveTimer = setTimeout(() => liveController.abort(), 5000);
+        const liveRaw: Promise<unknown> = fetch(liveScheduleUrl(selectedGroup!), {
+          cache: "no-store",
+          signal: liveController.signal,
+        })
+          .then(async (response) => {
+            if (!response.ok) return null;
             const candidate = await response.json();
             // Never let a malformed live answer displace a valid published copy.
             readStaticState(candidate, Date.now(), selectedGroup!);
-            raw = candidate;
+            return candidate;
+          })
+          .catch(() => null)
+          .finally(() => clearTimeout(liveTimer));
+        // A day opened from a push notice waits for live data instead of flashing
+        // the previously published schedule for a moment.
+        const pinnedDay = Boolean(new URLSearchParams(location.search).get("date"));
+        let raw: unknown = null;
+        if (!painted && pinnedDay) {
+          raw = await liveRaw;
+          if (raw === null) raw = await earlyRaw;
+        } else {
+          const published = await earlyRaw;
+          if (published !== null && alive) {
+            try {
+              setState(readStaticState(published, Date.now(), selectedGroup!));
+              painted = true;
+            } catch {}
           }
-        } catch {
-          // Keep the published copy when the live API is unreachable.
-        } finally {
-          clearTimeout(liveTimer);
+          raw = await liveRaw;
+          if (raw === null) raw = published;
         }
         if (controller.signal.aborted) throw new Error("Request cancelled");
         if (raw === null) {
@@ -410,6 +420,7 @@ export default function Schedule() {
               .catch(() => {});
           }
           setState(data);
+          painted = true;
           setClientError(null);
 
         }
