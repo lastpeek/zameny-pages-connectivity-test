@@ -25,8 +25,8 @@ export const metadata: Metadata = {
   manifest: staticPath("/manifest.webmanifest"),
   appleWebApp: { capable: true, title: "zameny", statusBarStyle: "black" },
   icons: {
-    icon: staticPath("/icons/favicon-32.png?v=black-1"),
-    apple: staticPath("/icons/apple-touch-icon.png?v=black-1"),
+    icon: staticPath("/icons/favicon-32.png?v=cells-1"),
+    apple: staticPath("/icons/apple-touch-icon.png?v=cells-1"),
   },
   robots: { index: false, follow: false },
 };

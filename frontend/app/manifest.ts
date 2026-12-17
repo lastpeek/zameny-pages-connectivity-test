@@ -15,19 +15,19 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#faf9f7",
     icons: [
       {
-        src: staticPath("/icons/icon-192.png?v=black-1"),
+        src: staticPath("/icons/icon-192.png?v=cells-1"),
         sizes: "192x192",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: staticPath("/icons/icon-512.png?v=black-1"),
+        src: staticPath("/icons/icon-512.png?v=cells-1"),
         sizes: "512x512",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: staticPath("/icons/maskable-512.png?v=black-1"),
+        src: staticPath("/icons/maskable-512.png?v=cells-1"),
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",
