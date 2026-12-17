@@ -35,7 +35,7 @@ export default function PushSettings({open,group}:{open:boolean;group:string}){
  <label><input type="checkbox" checked={preliminary} onChange={e=>{const v=e.target.checked;editEvent(()=>setPreliminary(v))}}/> Предварительное расписание</label>
  {draft&&<p>Выбор событий изменён и ещё не сохранён.</p>}
  <label><input type="checkbox" checked={consent} onChange={e=>chooseConsent(e.target.checked)}/> Я согласен получать выбранные уведомления</label>
- <button className="button full-width" disabled={busy||pending||!c?.registrationAllowed||!consent||!(changes||publications||preliminary)||!!(c.device?.active&&c.device.group!==group)} onClick={enable} aria-busy={busy}>Включить</button>
+ <button className="button button-primary full-width" disabled={busy||pending||!c?.registrationAllowed||!consent||!(changes||publications||preliminary)||!!(c.device?.active&&c.device.group!==group)} onClick={enable} aria-busy={busy}>Включить</button>
  {c?.device?.active&&c.device.group!==group&&<button className="button full-width" disabled={busy||pending} onClick={switchGroup}>Переключить уведомления на группу {group}</button>}
  <button className="button full-width" disabled={busy} onClick={disable}>Отключить</button>
  <button className="button full-width" disabled={busy} aria-busy={busy} onClick={check}>Проверить подписку</button>

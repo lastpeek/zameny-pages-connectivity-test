@@ -1,5 +1,5 @@
 "use client";
-import AppearanceSettings from "./appearance-settings";
+import ThemeToggle from "./theme-toggle";
 import NotificationDays from "./notification-days";
 import PushSettings from "./push-settings";
 import ChangeJournal from "./change-journal";
@@ -32,6 +32,8 @@ import {
   type ApiState,
   type GroupOption,
 } from "../src/ui/view";
+
+const SHORT_WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт"] as const;
 
 // Keep keyboard focus inside the modal, including Chromium's browser-chrome boundary.
 function keepDialogFocus(event: KeyboardEvent<HTMLDialogElement>) {
@@ -78,7 +80,7 @@ function Icon({ name }: { name: IconName }) {
         <path d="M10 21h4" />
       </>
     ),
-    chevron: <path d="m9 5 7 7-7 7" />,
+    chevron: <path d="m6 9 6 6 6-6" />,
     close: (
       <>
         <path d="m6 6 12 12M18 6 6 18" />
@@ -86,8 +88,8 @@ function Icon({ name }: { name: IconName }) {
     ),
     clock: (
       <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l3 2" />
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M12 7.5V12l3 1.8" />
       </>
     ),
     external: (
@@ -110,7 +112,7 @@ function Icon({ name }: { name: IconName }) {
     ),
     refresh: (
       <>
-        <path d="M20 11a8 8 0 0 0-14-5L3 9m0-6v6h6m-5 4a8 8 0 0 0 14 5l3-3m0 6v-6h-6" />
+        <path d="M20 11a8 8 0 0 0-14.5-4.5L3 9m0-6v6h6m-5 4a8 8 0 0 0 14.5 4.5L21 15m0 6v-6h-6" />
       </>
     ),
     notice: (
@@ -119,9 +121,11 @@ function Icon({ name }: { name: IconName }) {
         <path d="M12 7v6m0 4h.01" />
       </>
     ),
+    // Two swapped timetable cells: a quiet mark for "замена".
     mark: (
       <>
-        <path d="M4 7h13m-4-4 4 4-4 4M20 17H7m4-4-4 4 4 4" />
+        <rect x="3.5" y="3.5" width="8.5" height="8.5" rx="2.2" fill="currentColor" stroke="none" />
+        <rect x="12" y="12" width="8.5" height="8.5" rx="2.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
       </>
     ),
     telegram: (
@@ -132,12 +136,13 @@ function Icon({ name }: { name: IconName }) {
   };
   return (
     <svg
+      className="icon"
       width="20"
       height="20"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.7"
+      strokeWidth="1.65"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -203,76 +208,78 @@ function RecordCard({
   return (
     <article
       className="record-card"
-      aria-label={`${pair}. ${entry.subject || kind}`}
+      aria-label={`${pair}. ${entry.subject || kind}, группа ${groupLabel}`}
     >
-      <div className="record-top">
-        <div className="pair-heading">
-          <span className="pair-label">{pair}</span>
-          {time && (
-            <span className="pair-time" data-testid="pair-time">
-              {time.start}–{time.end}
-            </span>
-          )}
-        </div>
-        <div className="pair-badges">
-          {countdown && (
-            <span
-              className="pair-countdown"
-              data-testid="pair-countdown"
-              data-phase={countdown.phase}
-            >
-              {countdown.text}
-            </span>
-          )}
-          {(needsReview || knownChange) && (
-            <span
-              className={`status-label ${needsReview ? "review-label" : "verified-label"}`}
-            >
-              {needsReview ? "Неполные данные" : kind}
-            </span>
-          )}
-        </div>
-      </div>
-      <div className="record-meta">
-        <time dateTime={entry.lessonDate}>
-          {readableDate(entry.lessonDate, true)}
-        </time>
-        <span aria-hidden="true">·</span>
-        <span className="group-chip">Группа {groupLabel}</span>
-      </div>
-      <p className="record-kind">{kind}</p>
-      <h3>
-        {entry.subject ||
-          (knownChange && entry.changeType === "cancellation"
-            ? "Занятие отменено"
-            : "Описание не указано")}
-      </h3>
-      <p className="room">
-        {entry.room ? (
+      <div className="record-when" data-testid="pair-time">
+        {time ? (
           <>
-            Кабинет <strong>{entry.room}</strong>
+            <b>{time.start}</b>
+            <span>{time.end}</span>
           </>
         ) : (
-          "Кабинет в записи не указан"
+          <b className="record-when-dash">—</b>
         )}
-      </p>
-      {entry.teacher && <p className="room">Преподаватель <strong>{entry.teacher}</strong></p>}
-      {entry.publishedTime && <p className="room">В источнике: {entry.publishedTime.start}–{entry.publishedTime.end}</p>}
-      <details className="source-details">
-        <summary>Данные первоисточника</summary>
-        <div className="source-details-body">
-          <p>
-            {needsReview
-              ? "Не все поля записи удалось прочитать. Уточните номер пары или описание в официальном документе. Отсутствующие значения не подставляются автоматически."
-              : "Запись опубликованного источника. Мы показываем прочитанные поля буквально, не утверждая, что это полное итоговое расписание дня."}
-          </p>
-          <p>Подробные координаты ячеек не передаются публичным API. Для сверки откройте официальный источник.</p>
-          <a href={pilot.officialPage} target="_blank" rel="noopener noreferrer">
-            Открыть документ <Icon name="external" />
-            <span className="sr-only"> (в новой вкладке)</span>
-          </a>
+        <small>{pair}</small>
+      </div>
+      <div className="record-main">
+        {(countdown || needsReview || knownChange) && (
+          <div className="record-badges">
+            {countdown && (
+              <span
+                className="pair-countdown"
+                data-testid="pair-countdown"
+                data-phase={countdown.phase}
+              >
+                {countdown.text}
+              </span>
+            )}
+            {needsReview ? (
+              <span className="status-tag">Неполные данные</span>
+            ) : knownChange ? (
+              <span className="status-tag">{kind}</span>
+            ) : null}
+          </div>
+        )}
+        <h3>
+          {entry.subject ||
+            (knownChange && entry.changeType === "cancellation"
+              ? "Занятие отменено"
+              : "Описание не указано")}
+        </h3>
+        <div className="record-meta">
+          {entry.room ? (
+            <span className="room-chip">каб. {entry.room}</span>
+          ) : (
+            <span className="room-chip room-chip-empty">кабинет не указан</span>
+          )}
+          {entry.teacher && (
+            <span className="teacher">
+              <span className="sr-only">Преподаватель: </span>
+              {entry.teacher}
+            </span>
+          )}
+          {entry.publishedTime && (
+            <span className="published-time">
+              В источнике: {entry.publishedTime.start}–{entry.publishedTime.end}
+            </span>
+          )}
         </div>
-      </details>
+        <details className="source-details">
+          <summary>Данные первоисточника</summary>
+          <div className="source-details-body">
+            <p>
+              {needsReview
+                ? "Не все поля записи удалось прочитать. Уточните номер пары или описание в официальном документе. Отсутствующие значения не подставляются автоматически."
+                : "Запись опубликованного источника. Мы показываем прочитанные поля буквально, не утверждая, что это полное итоговое расписание дня."}
+            </p>
+            <p>Подробные координаты ячеек не передаются публичным API. Для сверки откройте официальный источник.</p>
+            <a href={pilot.officialPage} target="_blank" rel="noopener noreferrer">
+              Открыть документ <Icon name="external" />
+              <span className="sr-only"> (в новой вкладке)</span>
+            </a>
+          </div>
+        </details>
+      </div>
     </article>
   );
 }
@@ -308,6 +315,7 @@ export default function Schedule() {
     searchInput = useRef<HTMLInputElement>(null);
   const requestRef = useRef(false),
     stored = useRef<string | null>(null);
+  void requestRef;
   const state = remoteState?.group===selectedGroup ? remoteState : null;
   const groups = fallbackGroups;
   const [switching,setSwitching]=useState(false);
@@ -564,36 +572,31 @@ export default function Schedule() {
             <span className="brand-mark">
               <Icon name="mark" />
             </span>
-            <span>
-              zameny<span className="brand-caption">расписание колледжа</span>
+            <span className="brand-text">
+              <b>zameny</b>
+              <small>расписание колледжа</small>
             </span>
           </div>
           <div className="topbar-actions">
-          <AppearanceSettings />
-          <button
-            type="button"
-            className="button button-quiet notifications-trigger"
-            onClick={() => {
-              setPushOpen(true);
-              notificationDialog.current?.showModal();
-            }}
-            aria-label="Настроить уведомления"
-          >
-            <Icon name="bell" />
-            <span>Уведомления</span>
-          </button>
+            <ThemeToggle />
+            <button
+              type="button"
+              className="button-quiet notifications-trigger"
+              onClick={() => {
+                setPushOpen(true);
+                notificationDialog.current?.showModal();
+              }}
+              aria-label="Настроить уведомления"
+            >
+              <Icon name="bell" />
+              <span className="btn-label">Уведомления</span>
+            </button>
           </div>
         </header>
         <main className="main-layout">
           <section className="overview" aria-labelledby="page-title">
-            <p className="eyebrow">КОЛЛЕДЖ · РАСПИСАНИЕ</p>
-            <h1 id="page-title" aria-label={`${current.label} — расписание`}>
-              <span
-                className={`title-group${current.label.length > 18 ? " long-group-title" : ""}`}
-              >
-                {current.label}
-              </span>
-              <span className="title-subtitle">расписание занятий</span>
+            <h1 id="page-title" className="sr-only">
+              {current.label} — расписание
             </h1>
             <div className="group-control">
               <span className="field-label" id="group-field-label">
@@ -607,14 +610,12 @@ export default function Schedule() {
                 aria-labelledby="group-field-label selected-group"
               >
                 <span id="selected-group">{current.label}</span>
-                <span className="change-group">
-                  Выбрать <Icon name="chevron" />
-                </span>
+                <Icon name="chevron" />
               </button>
             </div>
             <button
               type="button"
-              className="button button-quiet bells-trigger"
+              className="link-button bells-trigger"
               aria-haspopup="dialog"
               onClick={() => bellsDialog.current?.showModal()}
             >
@@ -627,22 +628,20 @@ export default function Schedule() {
               </p>
             )}
             <div className="freshness">
-              <Icon name="clock" />
-              <div>
-                <p>
-                  {state?.lastSuccessfulCheck
-                    ? "Успешная проверка"
-                    : "Время проверки"}
-                </p>
-                <p className="check-time">
-                  {loading
-                    ? "Загружаем…"
-                    : readableInstant(
-                        state?.lastSuccessfulCheck || null,
-                        timeZone,
-                      )}
-                </p>
-              </div>
+              <p className="freshness-label">
+                <span className="status-dot" aria-hidden="true" />
+                {state?.lastSuccessfulCheck
+                  ? "Успешная проверка"
+                  : "Время проверки"}
+              </p>
+              <p className="check-time">
+                {loading
+                  ? "Загружаем…"
+                  : readableInstant(
+                      state?.lastSuccessfulCheck || null,
+                      timeZone,
+                    )}
+              </p>
             </div>
             <p className="field-hint" data-testid="last-observed-change">
               Изменения замечены: {confirmedChangeTime(state) ? readableInstant(confirmedChangeTime(state), timeZone) : "нет подтверждённых данных"}
@@ -654,7 +653,7 @@ export default function Schedule() {
             )}
             <button
               type="button"
-              className="refresh-button"
+              className="link-button refresh-button"
               disabled={refreshing}
               onClick={() => window.dispatchEvent(new Event("pilot:refresh"))}
             >
@@ -681,7 +680,9 @@ export default function Schedule() {
                   key={option.index}
                   type="button"
                   role="tab"
+                  className={option.past ? "is-past" : undefined}
                   aria-selected={!linkedDate && activeWeekday === option.index}
+                  aria-label={`${option.label}, ${option.date ? readableDayMonth(option.date) : "дата не опубликована"}${option.past ? ", прошедшая дата" : ""}`}
                   tabIndex={activeWeekday === option.index ? 0 : -1}
                   onKeyDown={(event) => {
                     const buttons = Array.from(event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
@@ -697,14 +698,17 @@ export default function Schedule() {
                     window.history.replaceState(null, "", weekdayUrl(window.location.href));
                   }}
                 >
-                  <span>{option.label}</span>
-                  <span className="weekday-tab-date">{option.date ? readableDayMonth(option.date) : "Не опубликовано"}</span>
-                  {option.past && <span className="weekday-tab-past">Прошедшая дата</span>}
+                  <span className="weekday-tab-name">
+                    {SHORT_WEEKDAYS[option.index - 1] ?? option.label}
+                  </span>
+                  <b className="weekday-tab-day">
+                    {option.date ? Number(option.date.slice(8, 10)) : "—"}
+                  </b>
                 </button>
               ))}
             </div>
-            <p className="weekday-scroll-hint">Листайте дни влево и вправо</p>
-            <p className="weekday-date-hint" id="weekday-navigation-hint">
+            <p className="weekday-scroll-hint sr-only">Листайте дни влево и вправо</p>
+            <p className="weekday-date-hint sr-only" id="weekday-navigation-hint">
               {linkedDate
                 ? "Открыта выбранная дата. Вкладка дня вернёт актуальную."
                 : "Даты — на вкладках. Прошедшие отмечены."}
@@ -810,35 +814,18 @@ export default function Schedule() {
                 </p>
               </div>
             ) : state && entries.length > 0 ? (
-              <>
-                <div className="record-list">
-                  {entries.map((e) => (
-                    <RecordCard
-                      key={e.id}
-                      entry={e}
-                      groupLabel={current.label}
-                      classification={state.classification}
-                      time={bellRange(e.lessonDate, e.pair?.from ?? -1)}
-                      countdown={clock ? pairCountdown(clock, e.lessonDate, e.pair?.from ?? -1) : null}
-                    />
-                  ))}
-                </div>
-                {shareHref && (
-                  <div className="official-source">
-                    <a
-                      className="button source-button"
-                      href={shareHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={shareSchedule}
-                    >
-                      <Icon name="telegram" />
-                      Поделиться расписанием
-                      <span className="sr-only"> (в Telegram)</span>
-                    </a>
-                  </div>
-                )}
-              </>
+              <div className="record-list">
+                {entries.map((e) => (
+                  <RecordCard
+                    key={e.id}
+                    entry={e}
+                    groupLabel={current.label}
+                    classification={state.classification}
+                    time={bellRange(e.lessonDate, e.pair?.from ?? -1)}
+                    countdown={clock ? pairCountdown(clock, e.lessonDate, e.pair?.from ?? -1) : null}
+                  />
+                ))}
+              </div>
             ) : state && !clientError ? (
               <div className="empty-state">
                 <span className="empty-icon">
@@ -862,6 +849,30 @@ export default function Schedule() {
                 </p>
               </div>
             ) : null}
+            <div className="feed-actions">
+              {shareHref && (
+                <a
+                  className="share-button"
+                  href={shareHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={shareSchedule}
+                >
+                  <Icon name="telegram" />
+                  Поделиться расписанием
+                  <span className="sr-only"> (в Telegram)</span>
+                </a>
+              )}
+              <a
+                className="source-link"
+                href={state?.sourceUrl || pilot.officialPage}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Официальный источник <Icon name="external" />
+                <span className="sr-only"> (в новой вкладке)</span>
+              </a>
+            </div>
             {day && <><NotificationDays/><ChangeJournal key={current.id+day} data={state?.pages?.journals[day]||null} /></>}
             {dates.length > 0 && <details className="other-dates">
               <summary>Другие даты</summary>
@@ -890,17 +901,6 @@ export default function Schedule() {
               <p><strong>Журнал изменений.</strong> Сравниваются записи одной группы и точной даты: предмет, преподаватель, кабинет, номер пары и явно указанное время. Первая корректная загрузка создаёт исходное состояние, без рассылки старых событий.</p>
               <p><strong>Уведомления.</strong> Разрешение запрашивается только после вашего согласия и нажатия кнопки включения.</p>
             </details>
-            <div className="official-source">
-              <a
-                className="button source-button"
-                href={state?.sourceUrl || pilot.officialPage}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Открыть официальный источник <Icon name="external" />
-                <span className="sr-only"> (в новой вкладке)</span>
-              </a>
-            </div>
           </section>
         </main>
         <footer className="footer">
@@ -963,7 +963,7 @@ export default function Schedule() {
       <dialog
         onKeyDown={keepDialogFocus}
         ref={groupDialog}
-        className="dialog"
+        className="dialog group-dialog"
         aria-labelledby="groups-title"
         aria-describedby="groups-note"
       >
@@ -1011,6 +1011,7 @@ export default function Schedule() {
               <li key={g.id}>
                 <button
                   type="button"
+                  className={g.id === current.id ? "is-selected" : undefined}
                   disabled={switching}
                   onClick={() => selectGroup(g)}
                   aria-label={`Выбрать группу ${g.label}`}
@@ -1042,7 +1043,7 @@ export default function Schedule() {
       <dialog
         onKeyDown={keepDialogFocus}
         ref={notificationDialog}
-        className="dialog"
+        className="dialog notifications-dialog"
         aria-labelledby="notifications-title"
         onClose={() => setPushOpen(false)}
       >
