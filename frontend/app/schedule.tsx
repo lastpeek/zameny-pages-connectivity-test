@@ -9,7 +9,6 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Entry } from "../src/ui/api-state";
 import {staticPath} from "../src/ui/static-path";
 import {liveScheduleUrl} from "../src/ui/live-source";
-import {preliminaryExpectedDate} from "../src/ui/preliminary";
 import {scheduleShareText, telegramShareUrl} from "../src/ui/share";
 import {readStaticState, dataAge, confirmedChangeTime} from "../src/ui/static-state";
 import { pilot, collegeDate, supportedGroups } from "../src/config";
@@ -477,7 +476,6 @@ export default function Schedule() {
     selectedWeekday ??
     (collegeWeekday && collegeWeekday <= 5 ? collegeWeekday : 1);
   const day = resolveScheduleDate(state?.today || null, dates, activeWeekday, linkedDate);
-  const preliminaryDay = state && day ? preliminaryExpectedDate(state.today || null, day, dates, state.pages?.journals) : null;
   const pastDate = Boolean(day && state?.today && day < state.today);
   useEffect(() => {
     if (!state || loading || linkedDate) {
@@ -712,11 +710,6 @@ export default function Schedule() {
             {pastDate && <p className="past-date-note">{linkedDate
               ? "Прошедшая дата, выбрана вами."
               : "Прошедшая дата. Новая ещё не опубликована."}</p>}
-            {preliminaryDay && (
-              <p className="date-update-note preliminary-note" role="status">
-                Предварительное расписание. Дата в источнике ещё не обновлена; вероятно, это расписание на {readableDayMonth(preliminaryDay)} ({weekday(preliminaryDay)}).
-              </p>
-            )}
             {dateNotice && <p className="date-update-note" role="status" aria-live="polite">{dateNotice}</p>}
             <div className="feed-heading">
               <div>
