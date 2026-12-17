@@ -38,11 +38,11 @@ export async function handle(req:Request,deps:Deps={}):Promise<Response>{
   const config=async()=>{
    const v=await bridgeCall({kind:'config',accessHash});
    const d=v.device;
-   if(d&&(!group(d.group)||!Number.isSafeInteger(d.bindingVersion)||d.bindingVersion<0||!hex(d.bindingId)||typeof d.active!=='boolean'||typeof d.changes!=='boolean'||typeof d.publications!=='boolean'))throw Error('UPSTREAM_UNAVAILABLE');
+   if(d&&(!group(d.group)||!Number.isSafeInteger(d.bindingVersion)||d.bindingVersion<0||!hex(d.bindingId)||typeof d.active!=='boolean'||typeof d.changes!=='boolean'||typeof d.publications!=='boolean'||(d.preliminary!==undefined&&typeof d.preliminary!=='boolean')))throw Error('UPSTREAM_UNAVAILABLE');
    if(typeof v.realEnabled!=='boolean'||typeof v.registrationAllowed!=='boolean')throw Error('UPSTREAM_UNAVAILABLE');
    let sendingEnabled=false,sendingStatusKnown=false;
    try{const r=await transport(sender,{method:'GET',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(2500)});const s=await r.json();if(r.ok&&s.ok===true&&s.publicKey===PUBLIC_KEY&&typeof s.sendingEnabled==='boolean'){sendingEnabled=s.sendingEnabled;sendingStatusKnown=true}}catch{}
-   return {ok:true,realEnabled:v.realEnabled,registrationAllowed:v.registrationAllowed,publicKey:PUBLIC_KEY,sendingEnabled,sendingStatusKnown,device:d?{active:d.active,group:d.group,bindingId:d.bindingId,bindingVersion:d.bindingVersion,changes:d.changes,publications:d.publications}:null};
+   return {ok:true,realEnabled:v.realEnabled,registrationAllowed:v.registrationAllowed,publicKey:PUBLIC_KEY,sendingEnabled,sendingStatusKnown,device:d?{active:d.active,group:d.group,bindingId:d.bindingId,bindingVersion:d.bindingVersion,changes:d.changes,publications:d.publications,preliminary:d.preliminary===true}:null};
   };
   if(req.method==='GET')return reply(await config());
   if(req.headers.get('Content-Type')?.split(';')[0]!=='application/json')return reply({ok:false,code:'JSON_REQUIRED'},415);
@@ -50,13 +50,14 @@ export async function handle(req:Request,deps:Deps={}):Promise<Response>{
   if(!m||typeof m!=='object'||Array.isArray(m))return reply({ok:false,code:'INVALID'},400);
   if(m.action==='unsubscribe'&&exact(m,['action'])){await bridgeCall({kind:'unsubscribe',accessHash});return reply({ok:true,result:'unsubscribed'});}
   if(m.action==='switch_group'&&exact(m,['action','group','expectedGroup','expectedVersion'])&&group(m.group)&&group(m.expectedGroup)&&Number.isSafeInteger(m.expectedVersion)&&m.expectedVersion>=0){const v=await bridgeCall({kind:'switch_group',accessHash,group:m.group,expectedGroup:m.expectedGroup,expectedVersion:m.expectedVersion});return reply({ok:true,result:v.result,group:v.group,bindingVersion:v.bindingVersion});}
-  if(m.action!=='subscribe'||!exact(m,['action','group','changes','publications','consent','subscription'])||!group(m.group)||m.consent!==true||typeof m.changes!=='boolean'||typeof m.publications!=='boolean'||!(m.changes||m.publications))return reply({ok:false,code:'INVALID'},400);
+  const keys=['action','group','changes','publications','consent','subscription'],subKeys=m.preliminary===undefined?keys:[...keys,'preliminary'];
+  if(m.action!=='subscribe'||!exact(m,subKeys)||!group(m.group)||m.consent!==true||typeof m.changes!=='boolean'||typeof m.publications!=='boolean'||(m.preliminary!==undefined&&typeof m.preliminary!=='boolean')||!(m.changes||m.publications||m.preliminary))return reply({ok:false,code:'INVALID'},400);
   const s=m.subscription;
   if(!s||typeof s!=='object'||!exact(s,['endpoint','keys'])||typeof s.endpoint!=='string'||s.endpoint.length>2048||!s.keys||typeof s.keys!=='object'||!exact(s.keys,['p256dh','auth'])||typeof s.keys.p256dh!=='string'||typeof s.keys.auth!=='string'||!(/^[A-Za-z0-9_-]{87}=?$/.test(s.keys.p256dh))||!(/^[A-Za-z0-9_-]{22}={0,2}$/.test(s.keys.auth)))return reply({ok:false,code:'INVALID'},400);
   try{const u=new URL(s.endpoint);if(u.protocol!=='https:'||u.username||u.password||u.hash)throw Error()}catch{return reply({ok:false,code:'INVALID'},400)}
   const hmacKey=await crypto.subtle.importKey('raw',enc.encode(bridge!),{name:'HMAC',hash:'SHA-256'},false,['sign']);
   const rateKey=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',hmacKey,enc.encode('pages-subscription-management-v1'))),x=>x.toString(16).padStart(2,'0')).join('');
-  const v=await bridgeCall({kind:'register',accessHash,rateKey,group:m.group,subscription:s,changes:m.changes,publications:m.publications,consent:true});return reply({ok:true,result:v.result});
+  const v=await bridgeCall({kind:'register',accessHash,rateKey,group:m.group,subscription:s,changes:m.changes,publications:m.publications,consent:true,...(m.preliminary!==undefined?{preliminary:m.preliminary}:{})});return reply({ok:true,result:v.result});
  }catch(e){const code=e instanceof Error&&['BINDING_CONFLICT','EXPLICIT_GROUP_SWITCH_REQUIRED','REGISTRATION_LIMIT','REGISTRATION_DISABLED'].includes(e.message)?e.message:'API_UNAVAILABLE';const status=(e as {status?:number})?.status;return reply({ok:false,code},[409,429].includes(status||0)?status:503);}
 }
 if(import.meta.main){const token=Deno.env.get('PUSH_BRIDGE_TOKEN');Deno.serve(req=>handle(req,{token}));}
