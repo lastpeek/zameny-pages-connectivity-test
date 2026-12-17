@@ -264,21 +264,6 @@ function RecordCard({
             </span>
           )}
         </div>
-        <details className="source-details">
-          <summary>Данные первоисточника</summary>
-          <div className="source-details-body">
-            <p>
-              {needsReview
-                ? "Не все поля записи удалось прочитать. Уточните номер пары или описание в официальном документе. Отсутствующие значения не подставляются автоматически."
-                : "Запись опубликованного источника. Мы показываем прочитанные поля буквально, не утверждая, что это полное итоговое расписание дня."}
-            </p>
-            <p>Подробные координаты ячеек не передаются публичным API. Для сверки откройте официальный источник.</p>
-            <a href={pilot.officialPage} target="_blank" rel="noopener noreferrer">
-              Открыть документ <Icon name="external" />
-              <span className="sr-only"> (в новой вкладке)</span>
-            </a>
-          </div>
-        </details>
       </div>
     </article>
   );
