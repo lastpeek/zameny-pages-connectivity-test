@@ -1,7 +1,7 @@
 import {staticPath} from './static-path';
 const API='https://scarlet-wolverine-8967.lastpeek.deno.net/api/notifications';
 const DB='zameny-pages-push-v1', STORE='state';
-export type Device={active:boolean;group:string;bindingVersion:number;bindingId:string;changes:boolean;publications:boolean};
+export type Device={active:boolean;group:string;bindingVersion:number;bindingId:string;changes:boolean;publications:boolean;preliminary?:boolean};
 export type Config={ok:true;realEnabled:boolean;registrationAllowed:boolean;publicKey:string;sendingEnabled:boolean;sendingStatusKnown:boolean;device:Device|null};
 type Binding={active:boolean;group:string|null;bindingVersion:number;bindingId:string|null;syncAt:number};
 function db():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{const q=indexedDB.open(DB,1);q.onupgradeneeded=()=>q.result.createObjectStore(STORE);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}
