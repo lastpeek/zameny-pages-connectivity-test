@@ -335,12 +335,25 @@ export default function Schedule() {
       if (alive) setRefreshing(true);
       const timeout = setTimeout(() => controller.abort(), 15000);
       try {
-        const early = window.__zamenyEarlySchedule;
-        let earlyRaw: Promise<unknown> = Promise.resolve(null);
-        if (early?.group === selectedGroup) {
-          delete window.__zamenyEarlySchedule;
-          earlyRaw = early.promise.catch(() => null);
-        }
+        // Published static copy: started immediately (already in flight from the
+        // head bootstrap on first load, or fetched in parallel on group switch).
+        const publishedRaw: Promise<unknown> = (async () => {
+          const early = window.__zamenyEarlySchedule;
+          if (early?.group === selectedGroup) {
+            delete window.__zamenyEarlySchedule;
+            return early.promise.catch(() => null);
+          }
+          try {
+            const response = await fetch(staticPath("/stage1-data/"+encodeURIComponent(selectedGroup!)+"/schedule.json"), {
+              cache: "no-store",
+              signal: controller.signal,
+            });
+            if (!response.ok) return null;
+            return await response.json();
+          } catch {
+            return null;
+          }
+        })();
         // Ask the live API right away: it must not wait for the published copy.
         const liveController = new AbortController();
         const liveTimer = setTimeout(() => liveController.abort(), 5000);
@@ -363,27 +376,23 @@ export default function Schedule() {
         let raw: unknown = null;
         if (!painted && pinnedDay) {
           raw = await liveRaw;
-          if (raw === null) raw = await earlyRaw;
+          if (raw === null) raw = await publishedRaw;
         } else {
-          const published = await earlyRaw;
+          // Paint the published copy as soon as it arrives; the live answer,
+          // when it succeeds, updates the same screen later without a skeleton.
+          const published = await publishedRaw;
           if (published !== null && alive) {
             try {
               setState(readStaticState(published, Date.now(), selectedGroup!));
               painted = true;
+              setLoading(false);
             } catch {}
           }
           raw = await liveRaw;
           if (raw === null) raw = published;
         }
         if (controller.signal.aborted) throw new Error("Request cancelled");
-        if (raw === null) {
-          const response = await fetch(staticPath("/stage1-data/"+encodeURIComponent(selectedGroup!)+"/schedule.json"), {
-            cache: "no-store",
-            signal: controller.signal,
-          });
-          if (!response.ok) throw new Error("API unavailable");
-          raw = await response.json();
-        }
+        if (raw === null) throw new Error("API unavailable");
         const data = readStaticState(raw,Date.now(),selectedGroup!);
         if (
           data.group!==selectedGroup ||
